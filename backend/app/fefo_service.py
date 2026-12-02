@@ -55,7 +55,7 @@ def calculate_fefo_plan(
     remaining_by_batch = {batch.batch_number: batch.available_quantity for batch in batches}
     batches_by_material: dict[str, list[Batch]] = {}
     for batch in batches:
-        if batch.available_quantity <= 0:
+        if batch.available_quantity <= 0 or batch.expiry_date < reference_date:
             continue
         batches_by_material.setdefault(batch.material, []).append(batch)
 

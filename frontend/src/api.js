@@ -6,7 +6,8 @@ async function request(path, options = {}) {
     ...options,
   })
   if (!response.ok) {
-    throw new Error('Не удалось получить данные от сервера.')
+    const error = await response.json().catch(() => null)
+    throw new Error(typeof error?.detail === 'string' ? error.detail : 'Проверьте параметры запроса или доступность сервера.')
   }
   return response.json()
 }

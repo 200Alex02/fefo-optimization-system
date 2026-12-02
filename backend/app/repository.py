@@ -35,8 +35,18 @@ class DemoPlanningRepository:
             ProductionDemand("Сметана 20 %", "Сливочная основа", 650),
         ]
 
-    def get_calculation_inputs(self) -> tuple[list[ProductionDemand], list[Batch]]:
-        return list(self._demands), list(self._batches)
+    # Each demand corresponds to an actual demo order in the same position.
+    # These are eligibility assignments, not a capacity scheduling model.
+    _order_lines = ("line-1", "line-2", "line-2")
+
+    def get_calculation_inputs(
+        self, production_line: str = "all", order_count: int = 3,
+    ) -> tuple[list[ProductionDemand], list[Batch]]:
+        eligible = [demand for demand, line in zip(self._demands, self._order_lines)
+                    if production_line == "all" or line == production_line]
+        if not 1 <= order_count <= len(eligible):
+            raise ValueError(f"Для выбранной линии доступно заказов: {len(eligible)}.")
+        return eligible[:order_count], list(self._batches)
 
     def get_dashboard(self, reference_date: date) -> dict:
         at_risk = [
@@ -52,9 +62,10 @@ class DemoPlanningRepository:
             if 0 <= (batch.expiry_date - reference_date).days <= 4
         ]
         return {
+            "order_counts": {"all": len(self._orders), **{line: self._order_lines.count(line) for line in ("line-1", "line-2")}},
             "date_label": reference_date.strftime("%d сентября %Y г."),
             "metrics": [
-                {"label": "Заказы на сегодня", "value": "12", "detail": "↑ 3 новых", "kind": "success"},
+                {"label": "Заказы на сегодня", "value": str(len(self._orders)), "detail": "↑ 3 новых", "kind": "success"},
                 {"label": "Рисковые партии", "value": str(len(at_risk)), "detail": "требуют внимания", "kind": "danger"},
                 {"label": "Планы на согласовании", "value": "2", "detail": "ожидают решения", "kind": "info"},
                 {"label": "Загрузка линии № 2", "value": "78 %", "detail": "в норме", "kind": "success"},

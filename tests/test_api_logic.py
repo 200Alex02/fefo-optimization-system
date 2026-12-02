@@ -14,13 +14,13 @@ class ApiLogicTests(unittest.TestCase):
             PlanRequest(
                 period_start=date(2026, 9, 19),
                 period_end=date(2026, 9, 20),
-                production_line="line-2",
-                order_count=12,
+                production_line="all",
+                order_count=3,
             )
         )
 
         self.assertEqual(result["plan_number"], "PLAN-DEMO-20260919")
-        self.assertEqual(result["production_line"], "Линия № 2")
+        self.assertEqual(result["production_line"], "Все доступные линии")
         self.assertEqual(len(result["recommendations"]), 3)
         self.assertEqual(result["summary"]["conflicts"], 0)
         self.assertEqual(result["recommendations"][0]["batch"], "МЛ-1709")

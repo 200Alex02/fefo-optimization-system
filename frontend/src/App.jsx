@@ -105,7 +105,7 @@ function Dashboard({ data, onCreate }) {
             </tbody>
           </table>
         </div>
-        <p className="table-note">Показаны 3 из 12 заказов</p>
+        <p className="table-note">Показаны {data.orders.length} из {data.order_counts.all} заказов</p>
       </section>
       <section className="risk-banner">
         <span className="risk-banner__icon">!</span>
@@ -116,13 +116,19 @@ function Dashboard({ data, onCreate }) {
   )
 }
 
-function PlanBuilder({ onBack, notify }) {
-  const [form, setForm] = useState({ period_start: '2026-09-19', period_end: '2026-09-20', production_line: 'all', order_count: 12 })
+function PlanBuilder({ onBack, notify, orderCounts }) {
+  const [form, setForm] = useState({ period_start: '2026-09-19', period_end: '2026-09-20', production_line: 'all', order_count: orderCounts.all })
   const [plan, setPlan] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const updateField = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const updateField = (event) => {
+    const { name, value } = event.target
+    setForm((current) => ({ ...current, [name]: value,
+      ...(name === 'production_line' ? { order_count: orderCounts[value] } : {}) }))
+    setPlan(null)
+    setError('')
+  }
 
   async function handleCalculate(event) {
     event.preventDefault()
@@ -140,12 +146,15 @@ function PlanBuilder({ onBack, notify }) {
   }
 
   async function handleApprove() {
+    setLoading(true)
     try {
       const result = await approvePlan(plan.plan_number)
       notify(result.message)
       setPlan((current) => ({ ...current, approved: true }))
     } catch (requestError) {
       setError(requestError.message)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -159,9 +168,9 @@ function PlanBuilder({ onBack, notify }) {
       <div className="builder-grid">
         <form className="content-card plan-form" onSubmit={handleCalculate}>
           <div className="section-heading"><div><h2>Параметры расчёта</h2><p>Задайте период, линию и состав заказов для формирования плана.</p></div></div>
-          <label>Период планирования<div className="date-range"><input type="date" name="period_start" value={form.period_start} onChange={updateField} required /><span>—</span><input type="date" name="period_end" value={form.period_end} onChange={updateField} min={form.period_start} required /></div></label>
-          <label>Производственная линия<select name="production_line" value={form.production_line} onChange={updateField}><option value="all">Все доступные линии</option><option value="line-1">Линия № 1</option><option value="line-2">Линия № 2</option></select></label>
-          <label>Заказы для включения в план<select name="order_count" value={form.order_count} onChange={updateField}><option value="12">12 выбранных заказов</option><option value="8">8 выбранных заказов</option><option value="5">5 выбранных заказов</option></select></label>
+          <label>Период планирования<div className="date-range"><input disabled={loading} type="date" name="period_start" value={form.period_start} onChange={updateField} required /><span>—</span><input disabled={loading} type="date" name="period_end" value={form.period_end} onChange={updateField} min={form.period_start} required /></div></label>
+          <label>Производственная линия<select disabled={loading} name="production_line" value={form.production_line} onChange={updateField}><option value="all">Все доступные линии</option><option value="line-1">Линия № 1</option><option value="line-2">Линия № 2</option></select></label>
+          <label>Заказы для включения в план<select disabled={loading} name="order_count" value={form.order_count} onChange={updateField}>{Array.from({ length: orderCounts[form.production_line] }, (_, i) => i + 1).map((count) => <option key={count} value={count}>{count} из {orderCounts[form.production_line]} доступных заказов</option>)}</select></label>
           <button className="button button--primary button--wide" disabled={loading}>{loading ? 'Выполняется расчёт…' : 'Запустить расчёт FEFO'}</button>
           {error && <p className="form-error">{error}</p>}
         </form>
@@ -170,7 +179,7 @@ function PlanBuilder({ onBack, notify }) {
       {plan && <section className="content-card result-card">
         <div className="section-heading"><div><span className="eyebrow">{plan.plan_number}</span><h2>Рекомендации алгоритма FEFO</h2><p>{plan.message}</p></div><div className="result-summary"><span>{plan.summary.tasks} задания</span><span>{plan.summary.critical_batches} критичная партия</span><span>{plan.summary.conflicts} конфликтов</span></div></div>
         <div className="table-scroll"><table><thead><tr><th>Продукция</th><th>Плановый объём</th><th>Партия</th><th>Ячейка</th><th>Срок годности</th><th>Приоритет</th></tr></thead><tbody>{plan.recommendations.map((item) => <tr key={item.product}><td>{item.product}</td><td>{item.volume}</td><td>{item.batch}</td><td>{item.location}</td><td>{item.expiry}</td><td><StatusPill kind={item.priority_kind}>{item.priority}</StatusPill></td></tr>)}</tbody></table></div>
-        <div className="approval-row"><p>Перед утверждением убедитесь, что критичные партии могут быть использованы в указанном порядке.</p><button className="button button--primary" onClick={handleApprove} disabled={plan.approved}>{plan.approved ? 'План утверждён' : 'Утвердить план'}</button></div>
+        <div className="approval-row"><p>Перед утверждением убедитесь, что критичные партии могут быть использованы в указанном порядке.</p><button className="button button--primary" onClick={handleApprove} disabled={plan.approved || loading}>{plan.approved ? 'План утверждён' : 'Утвердить план'}</button></div>
       </section>}
       <button className="back-link" onClick={onBack}>← Вернуться к рабочему столу</button>
     </>
@@ -200,7 +209,7 @@ function App() {
   const content = activeView === 'dashboard'
     ? <Dashboard data={dashboard} onCreate={() => setActiveView('plans')} />
     : activeView === 'plans'
-      ? <PlanBuilder onBack={() => setActiveView('dashboard')} notify={notify} />
+      ? (dashboard ? <PlanBuilder orderCounts={dashboard.order_counts} onBack={() => setActiveView('dashboard')} notify={notify} /> : <div className="loading-panel">Загрузка заказов…</div>)
       : <Placeholder view={activeView} onBack={() => setActiveView('dashboard')} />
 
   return (
