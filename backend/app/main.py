@@ -44,7 +44,10 @@ def calculate_plan(request: PlanRequest) -> dict:
         raise HTTPException(status_code=422, detail="Дата окончания периода не может быть раньше даты начала.")
 
     line_label = {"all": "Все доступные линии", "line-1": "Линия № 1", "line-2": "Линия № 2"}[request.production_line]
-    demands, batches = repository.get_calculation_inputs()
+    try:
+        demands, batches = repository.get_calculation_inputs(request.production_line, request.order_count)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     calculation = calculate_fefo_plan(demands, batches, request.period_start)
     plan_number = f"PLAN-DEMO-{request.period_start:%Y%m%d}"
     repository.save_draft(plan_number, calculation)
@@ -57,7 +60,7 @@ def calculate_plan(request: PlanRequest) -> dict:
         "plan_number": plan_number,
         "period": f"{request.period_start:%d.%m.%Y} — {request.period_end:%d.%m.%Y}",
         "production_line": line_label,
-        "selected_orders": request.order_count,
+        "selected_orders": len(demands),
         "recommendations": calculation["recommendations"],
         "shortages": calculation["shortages"],
         "summary": {

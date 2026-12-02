@@ -34,8 +34,8 @@ class ApiRouteTests(unittest.TestCase):
             json={
                 "period_start": "2026-09-19",
                 "period_end": "2026-09-20",
-                "production_line": "line-2",
-                "order_count": 12,
+                "production_line": "all",
+                "order_count": 3,
             },
         )
 
@@ -58,7 +58,7 @@ class ApiRouteTests(unittest.TestCase):
                 "period_start": "2026-09-20",
                 "period_end": "2026-09-19",
                 "production_line": "all",
-                "order_count": 12,
+                "order_count": 3,
             },
         )
 
